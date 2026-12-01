@@ -21,6 +21,7 @@ from acktest.bootstrapping.iam import Role
 from acktest.bootstrapping.vpc import VPC
 from acktest.bootstrapping.eks import Cluster
 from e2e import bootstrap_directory
+from e2e.workload_identity import WorkloadIdentityTemplate
 
 @dataclass
 class BootstrapResources(Resources):
@@ -35,6 +36,10 @@ class BootstrapResources(Resources):
 
     PodIdentityAssociationRole: Role
     AccessEntryPrincipalRole: Role
+
+    WorkloadIdentityPodRole: Role
+    WorkloadIdentityTemplate: WorkloadIdentityTemplate
+    WorkloadIdentityAltTemplate: WorkloadIdentityTemplate
 
 _bootstrap_resources = None
 

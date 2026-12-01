@@ -1,1 +1,1 @@
-acktest @ git+https://github.com/aws-controllers-k8s/test-infra.git@36a6d04df9ff24d7220e876280d94fcff7359398
+acktest @ git+https://github.com/aws-controllers-k8s/test-infra.git@bcca30786a243e4108f6074896a751fe9f330903

@@ -124,6 +124,24 @@ type PodIdentityAssociationSpec struct {
 	// your Pods to securely access resources like S3 buckets in the target account.
 	TargetRoleARN *string                                  `json:"targetRoleARN,omitempty"`
 	TargetRoleRef *ackv1alpha1.AWSResourceReferenceWrapper `json:"targetRoleRef,omitempty"`
+	// The workload identity configuration for the association. Workload identity
+	// gives each workload a SPIFFE ID in addition to the permissions that the IAM
+	// role grants. By default, the SPIFFE ID is carried in the workload's Amazon
+	// Web Services credentials, with no additional configuration. It can also be
+	// delivered as an X.509 certificate or a JWT. Workload identity applies only
+	// to Pods that are created after it's enabled.
+	//
+	// To enable workload identity, set enabled to true and provide templateArn
+	// and providerArn. You can't enable workload identity on an association that
+	// also sets targetRoleArn.
+	//
+	// You create the workload identity template, its policy, and the IAM Workload
+	// Identity Provider before you create the association. EKS Pod Identity doesn't
+	// create them for you. The trust policy of the IAM role in roleArn must also
+	// allow the sts:SetContext action in addition to sts:AssumeRole. EKS Pod Identity
+	// can't add this permission. If it's missing, credential requests from workloads
+	// that use this association fail.
+	WorkloadIdentityConfig *WorkloadIdentityConfigRequest `json:"workloadIdentityConfig,omitempty"`
 }
 
 // PodIdentityAssociationStatus defines the observed state of PodIdentityAssociation

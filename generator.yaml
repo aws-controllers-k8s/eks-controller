@@ -533,6 +533,8 @@ resources:
         priority: 1
   PodIdentityAssociation:
     hooks:
+      delta_pre_compare:
+        code: customPreCompare(delta, a, b)
       sdk_update_pre_build_request:
         template_path: hooks/pod_identity_association/sdk_update_pre_build_request.go.tpl
       sdk_update_post_build_request:
@@ -561,6 +563,11 @@ resources:
           path: Status.ACKResourceMetadata.ARN
       Policy:
         is_iam_policy: true
+      # Compared in customPreCompare: EKS omits ARNs that were cleared with "",
+      # and omits an empty block, so nil and "" (and nil and {}) are equal.
+      WorkloadIdentityConfig:
+        compare:
+          is_ignored: true
     print:
       add_age_column: true
       add_synced_column: true
@@ -760,3 +767,9 @@ ignore:
   # feature. Ignore it here to keep the bump mechanical.
   - CreateClusterOutput.Cluster.CertificateAuthority.Active
   - DescribeClusterOutput.Cluster.CertificateAuthority.Active
+  # Gateway API settings for EKS Auto Mode load balancing. Fields deferred
+  # after the workload identity changes.
+  - CreateClusterInput.KubernetesNetworkConfig.ElasticLoadBalancing.GatewayApi
+  - CreateClusterOutput.Cluster.KubernetesNetworkConfig.ElasticLoadBalancing.GatewayApi
+  - DescribeClusterOutput.Cluster.KubernetesNetworkConfig.ElasticLoadBalancing.GatewayApi
+  - UpdateClusterConfigInput.KubernetesNetworkConfig.ElasticLoadBalancing.GatewayApi

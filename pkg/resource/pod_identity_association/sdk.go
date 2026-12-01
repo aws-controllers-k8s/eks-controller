@@ -31,6 +31,7 @@ import (
 	ackrtlog "github.com/aws-controllers-k8s/runtime/pkg/runtime/log"
 	"github.com/aws/aws-sdk-go-v2/aws"
 	svcsdk "github.com/aws/aws-sdk-go-v2/service/eks"
+	svcsdktypes "github.com/aws/aws-sdk-go-v2/service/eks/types"
 	smithy "github.com/aws/smithy-go"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -167,6 +168,21 @@ func (rm *resourceManager) sdkFind(
 	} else {
 		ko.Spec.TargetRoleARN = nil
 	}
+	if resp.Association.WorkloadIdentityConfig != nil {
+		f14 := &svcapitypes.WorkloadIdentityConfigRequest{}
+		if resp.Association.WorkloadIdentityConfig.Enabled != nil {
+			f14.Enabled = resp.Association.WorkloadIdentityConfig.Enabled
+		}
+		if resp.Association.WorkloadIdentityConfig.ProviderArn != nil {
+			f14.ProviderARN = resp.Association.WorkloadIdentityConfig.ProviderArn
+		}
+		if resp.Association.WorkloadIdentityConfig.TemplateArn != nil {
+			f14.TemplateARN = resp.Association.WorkloadIdentityConfig.TemplateArn
+		}
+		ko.Spec.WorkloadIdentityConfig = f14
+	} else {
+		ko.Spec.WorkloadIdentityConfig = nil
+	}
 
 	rm.setStatusDefaults(ko)
 	if resp.Association.AssociationArn != nil {
@@ -300,6 +316,21 @@ func (rm *resourceManager) sdkCreate(
 	} else {
 		ko.Spec.TargetRoleARN = nil
 	}
+	if resp.Association.WorkloadIdentityConfig != nil {
+		f14 := &svcapitypes.WorkloadIdentityConfigRequest{}
+		if resp.Association.WorkloadIdentityConfig.Enabled != nil {
+			f14.Enabled = resp.Association.WorkloadIdentityConfig.Enabled
+		}
+		if resp.Association.WorkloadIdentityConfig.ProviderArn != nil {
+			f14.ProviderARN = resp.Association.WorkloadIdentityConfig.ProviderArn
+		}
+		if resp.Association.WorkloadIdentityConfig.TemplateArn != nil {
+			f14.TemplateARN = resp.Association.WorkloadIdentityConfig.TemplateArn
+		}
+		ko.Spec.WorkloadIdentityConfig = f14
+	} else {
+		ko.Spec.WorkloadIdentityConfig = nil
+	}
 
 	rm.setStatusDefaults(ko)
 	// The resource now exists in AWS and ko carries its identifiers. Mark any
@@ -355,6 +386,19 @@ func (rm *resourceManager) newCreateRequestPayload(
 	}
 	if r.ko.Spec.TargetRoleARN != nil {
 		res.TargetRoleArn = r.ko.Spec.TargetRoleARN
+	}
+	if r.ko.Spec.WorkloadIdentityConfig != nil {
+		f9 := &svcsdktypes.WorkloadIdentityConfigRequest{}
+		if r.ko.Spec.WorkloadIdentityConfig.Enabled != nil {
+			f9.Enabled = r.ko.Spec.WorkloadIdentityConfig.Enabled
+		}
+		if r.ko.Spec.WorkloadIdentityConfig.ProviderARN != nil {
+			f9.ProviderArn = r.ko.Spec.WorkloadIdentityConfig.ProviderARN
+		}
+		if r.ko.Spec.WorkloadIdentityConfig.TemplateARN != nil {
+			f9.TemplateArn = r.ko.Spec.WorkloadIdentityConfig.TemplateARN
+		}
+		res.WorkloadIdentityConfig = f9
 	}
 
 	return res, nil
@@ -486,6 +530,21 @@ func (rm *resourceManager) sdkUpdate(
 	} else {
 		ko.Spec.TargetRoleARN = nil
 	}
+	if resp.Association.WorkloadIdentityConfig != nil {
+		f14 := &svcapitypes.WorkloadIdentityConfigRequest{}
+		if resp.Association.WorkloadIdentityConfig.Enabled != nil {
+			f14.Enabled = resp.Association.WorkloadIdentityConfig.Enabled
+		}
+		if resp.Association.WorkloadIdentityConfig.ProviderArn != nil {
+			f14.ProviderARN = resp.Association.WorkloadIdentityConfig.ProviderArn
+		}
+		if resp.Association.WorkloadIdentityConfig.TemplateArn != nil {
+			f14.TemplateARN = resp.Association.WorkloadIdentityConfig.TemplateArn
+		}
+		ko.Spec.WorkloadIdentityConfig = f14
+	} else {
+		ko.Spec.WorkloadIdentityConfig = nil
+	}
 
 	rm.setStatusDefaults(ko)
 	return &resource{ko}, nil
@@ -520,6 +579,19 @@ func (rm *resourceManager) newUpdateRequestPayload(
 	}
 	if r.ko.Spec.TargetRoleARN != nil {
 		res.TargetRoleArn = r.ko.Spec.TargetRoleARN
+	}
+	if r.ko.Spec.WorkloadIdentityConfig != nil {
+		f7 := &svcsdktypes.WorkloadIdentityConfigRequest{}
+		if r.ko.Spec.WorkloadIdentityConfig.Enabled != nil {
+			f7.Enabled = r.ko.Spec.WorkloadIdentityConfig.Enabled
+		}
+		if r.ko.Spec.WorkloadIdentityConfig.ProviderARN != nil {
+			f7.ProviderArn = r.ko.Spec.WorkloadIdentityConfig.ProviderARN
+		}
+		if r.ko.Spec.WorkloadIdentityConfig.TemplateARN != nil {
+			f7.TemplateArn = r.ko.Spec.WorkloadIdentityConfig.TemplateARN
+		}
+		res.WorkloadIdentityConfig = f7
 	}
 
 	return res, nil

@@ -8,6 +8,10 @@
                 "iam:GetRole",
                 "iam:PassRole",
                 "iam:ListAttachedRolePolicies",
+                "iam:PassWorkloadIdentityTemplate",
+                "iam:GetWorkloadIdentityTemplate",
+                "iam:GetWorkloadIdentityTemplateAttestationPolicy",
+                "iam:GetWorkloadIdentityProvider",
                 "ec2:DescribeSubnets"
             ],
             "Resource": "*"
