@@ -28,9 +28,9 @@ from e2e.fixtures import assert_tagging_functionality
 
 from .test_cluster import simple_cluster, wait_for_cluster_active
 from .test_nodegroup import simple_nodegroup, wait_for_nodegroup_active
-from .test_pod_identity_association import PIA_ROLE
 
 RESOURCE_PLURAL = 'addons'
+PIA_ROLE = REPLACEMENT_VALUES["POD_IDENTITY_ASSOCIATION_ROLE"]
 
 CREATE_WAIT_AFTER_SECONDS = 10
 MODIFY_WAIT_AFTER_SECONDS = 10

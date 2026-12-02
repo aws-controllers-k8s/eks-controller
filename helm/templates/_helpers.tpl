@@ -118,6 +118,10 @@ rules:
   resources:
   - roles
   - roles/status
+  - workloadidentityproviders
+  - workloadidentityproviders/status
+  - workloadidentitytemplates
+  - workloadidentitytemplates/status
   verbs:
   - get
   - list

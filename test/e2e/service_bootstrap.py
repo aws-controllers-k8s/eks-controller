@@ -12,6 +12,7 @@
 # permissions and limitations under the License.
 """Bootstraps the resources required to run the EKS integration tests.
 """
+import json
 import logging
 
 import boto3
@@ -22,6 +23,27 @@ from acktest.bootstrapping.vpc import VPC
 from acktest.bootstrapping.eks import Cluster
 from e2e import bootstrap_directory
 from e2e.bootstrap_resources import BootstrapResources
+from e2e.workload_identity import (
+    WorkloadIdentityProvider,
+    WorkloadIdentityTemplate,
+)
+
+# Allows workloads in the namespace the workload identity tests use.
+WORKLOAD_IDENTITY_ATTESTATION_POLICY = json.dumps({
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Effect": "Allow",
+            "Principal": {"AWS": "*"},
+            "Action": "sts:IssueWorkloadIdentityContext",
+            "Condition": {
+                "StringEquals": {
+                    "aws:WorkloadAttestation/aws/eks/Namespace": "default",
+                },
+            },
+        }
+    ],
+})
 
 def get_availability_zone_names():
     ec2_client = boto3.client("ec2", region_name=get_region())
@@ -65,8 +87,23 @@ def service_bootstrap() -> Resources:
             "ack-access-entry-principal-role",
             "eks.amazonaws.com",
         ),
+        WorkloadIdentityPodRole=Role(
+            "ack-pia-workload-identity-role",
+            "pods.eks.amazonaws.com",
+        ),
+        WorkloadIdentityTemplate=WorkloadIdentityTemplate(
+            "ack-pia-wi-template",
+            attestation_policy=WORKLOAD_IDENTITY_ATTESTATION_POLICY,
+            provider=WorkloadIdentityProvider("ack-pia-wi-provider"),
+        ),
         ClusterVPC=VPC(name_prefix="cluster-vpc", num_public_subnet=num_public_subnet, num_private_subnet=2),
-        AdoptionCluster=Cluster(name_prefix="adoption-cluster", num_managed_nodes=1)
+        AdoptionCluster=Cluster(name_prefix="adoption-cluster", num_managed_nodes=1),
+        # A second provider and template, for changing both ARNs in place.
+        WorkloadIdentityAltTemplate=WorkloadIdentityTemplate(
+            "ack-pia-wi-alt-template",
+            attestation_policy=WORKLOAD_IDENTITY_ATTESTATION_POLICY,
+            provider=WorkloadIdentityProvider("ack-pia-wi-alt-provider"),
+        ),
     )
 
     try:

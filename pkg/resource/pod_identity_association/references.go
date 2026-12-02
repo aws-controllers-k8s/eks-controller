@@ -38,6 +38,12 @@ import (
 // +kubebuilder:rbac:groups=iam.services.k8s.aws,resources=roles,verbs=get;list
 // +kubebuilder:rbac:groups=iam.services.k8s.aws,resources=roles/status,verbs=get;list
 
+// +kubebuilder:rbac:groups=iam.services.k8s.aws,resources=workloadidentityproviders,verbs=get;list
+// +kubebuilder:rbac:groups=iam.services.k8s.aws,resources=workloadidentityproviders/status,verbs=get;list
+
+// +kubebuilder:rbac:groups=iam.services.k8s.aws,resources=workloadidentitytemplates,verbs=get;list
+// +kubebuilder:rbac:groups=iam.services.k8s.aws,resources=workloadidentitytemplates/status,verbs=get;list
+
 // ClearResolvedReferences removes any reference values that were made
 // concrete in the spec. It returns a copy of the input AWSResource which
 // contains the original *Ref values, but none of their respective concrete
@@ -57,7 +63,69 @@ func (rm *resourceManager) ClearResolvedReferences(res acktypes.AWSResource) ack
 		ko.Spec.TargetRoleARN = nil
 	}
 
+	if ko.Spec.WorkloadIdentityConfig != nil {
+		if ko.Spec.WorkloadIdentityConfig.ProviderRef != nil {
+			ko.Spec.WorkloadIdentityConfig.ProviderARN = nil
+		}
+	}
+
+	if ko.Spec.WorkloadIdentityConfig != nil {
+		if ko.Spec.WorkloadIdentityConfig.TemplateRef != nil {
+			ko.Spec.WorkloadIdentityConfig.TemplateARN = nil
+		}
+	}
+
 	return &resource{ko}
+}
+
+// EnsureReferences restores, onto a copy of `latest`, the cross-resource reference
+// (*Ref) fields it is missing, taking them from `desired`. Only reference fields are
+// written, so every concrete value on `latest` stands.
+//
+// A *Ref is a sibling of the concrete field it resolves into, so rebuilding the
+// containing struct from an AWS API response drops it. That disables
+// ClearResolvedReferences, which suppresses a resolved value only while the sibling
+// *Ref is visible, so the spec patch would otherwise delete the declared *Ref and
+// store the resolved value in its place.
+//
+// Only references reached through structs are restored, and each containing struct
+// is created on `latest` when `desired` has it and `latest` does not -- generated
+// set-output code nils a struct when the response omits it. A top-level *Ref needs
+// no help, since generated set-output code overwrites only the concrete field. One
+// reached through a list is not restored: it has no fixed address, and replacing the
+// whole list would discard whatever the service populated inside it.
+//
+// Nothing is written unless `desired` actually holds the reference, so a source that
+// declares none leaves `latest` untouched.
+func (rm *resourceManager) EnsureReferences(
+	desired acktypes.AWSResource,
+	latest acktypes.AWSResource,
+) acktypes.AWSResource {
+	// Deep copy the source as well, so a reference handed over below does not
+	// alias the caller's declared object.
+	desiredKO := rm.concreteResource(desired).ko.DeepCopy()
+	latestKO := rm.concreteResource(latest).ko.DeepCopy()
+
+	if desiredKO.Spec.WorkloadIdentityConfig != nil {
+		if desiredKO.Spec.WorkloadIdentityConfig.ProviderRef != nil {
+			if latestKO.Spec.WorkloadIdentityConfig == nil {
+				latestKO.Spec.WorkloadIdentityConfig = &svcapitypes.WorkloadIdentityConfigRequest{}
+			}
+			if latestKO.Spec.WorkloadIdentityConfig.ProviderRef == nil {
+				latestKO.Spec.WorkloadIdentityConfig.ProviderRef = desiredKO.Spec.WorkloadIdentityConfig.ProviderRef
+			}
+		}
+		if desiredKO.Spec.WorkloadIdentityConfig.TemplateRef != nil {
+			if latestKO.Spec.WorkloadIdentityConfig == nil {
+				latestKO.Spec.WorkloadIdentityConfig = &svcapitypes.WorkloadIdentityConfigRequest{}
+			}
+			if latestKO.Spec.WorkloadIdentityConfig.TemplateRef == nil {
+				latestKO.Spec.WorkloadIdentityConfig.TemplateRef = desiredKO.Spec.WorkloadIdentityConfig.TemplateRef
+			}
+		}
+	}
+
+	return &resource{latestKO}
 }
 
 // ResolveReferences finds if there are any Reference field(s) present
@@ -94,6 +162,18 @@ func (rm *resourceManager) ResolveReferences(
 		resourceHasReferences = resourceHasReferences || fieldHasReferences
 	}
 
+	if fieldHasReferences, err := rm.resolveReferenceForWorkloadIdentityConfig_ProviderARN(ctx, apiReader, ko); err != nil {
+		return &resource{ko}, (resourceHasReferences || fieldHasReferences), err
+	} else {
+		resourceHasReferences = resourceHasReferences || fieldHasReferences
+	}
+
+	if fieldHasReferences, err := rm.resolveReferenceForWorkloadIdentityConfig_TemplateARN(ctx, apiReader, ko); err != nil {
+		return &resource{ko}, (resourceHasReferences || fieldHasReferences), err
+	} else {
+		resourceHasReferences = resourceHasReferences || fieldHasReferences
+	}
+
 	return &resource{ko}, resourceHasReferences, err
 }
 
@@ -117,6 +197,18 @@ func validateReferenceFields(ko *svcapitypes.PodIdentityAssociation) error {
 
 	if ko.Spec.TargetRoleRef != nil && ko.Spec.TargetRoleARN != nil {
 		return ackerr.ResourceReferenceAndIDNotSupportedFor("TargetRoleARN", "TargetRoleRef")
+	}
+
+	if ko.Spec.WorkloadIdentityConfig != nil {
+		if ko.Spec.WorkloadIdentityConfig.ProviderRef != nil && ko.Spec.WorkloadIdentityConfig.ProviderARN != nil {
+			return ackerr.ResourceReferenceAndIDNotSupportedFor("WorkloadIdentityConfig.ProviderARN", "WorkloadIdentityConfig.ProviderRef")
+		}
+	}
+
+	if ko.Spec.WorkloadIdentityConfig != nil {
+		if ko.Spec.WorkloadIdentityConfig.TemplateRef != nil && ko.Spec.WorkloadIdentityConfig.TemplateARN != nil {
+			return ackerr.ResourceReferenceAndIDNotSupportedFor("WorkloadIdentityConfig.TemplateARN", "WorkloadIdentityConfig.TemplateRef")
+		}
 	}
 	return nil
 }
@@ -329,4 +421,184 @@ func (rm *resourceManager) resolveReferenceForTargetRoleARN(
 	}
 
 	return hasReferences, nil
+}
+
+// resolveReferenceForWorkloadIdentityConfig_ProviderARN reads the resource referenced
+// from WorkloadIdentityConfig.ProviderRef field and sets the WorkloadIdentityConfig.ProviderARN
+// from referenced resource. Returns a boolean indicating whether a reference
+// contains references, or an error
+func (rm *resourceManager) resolveReferenceForWorkloadIdentityConfig_ProviderARN(
+	ctx context.Context,
+	apiReader client.Reader,
+	ko *svcapitypes.PodIdentityAssociation,
+) (hasReferences bool, err error) {
+	if ko.Spec.WorkloadIdentityConfig != nil {
+		if ko.Spec.WorkloadIdentityConfig.ProviderRef != nil && ko.Spec.WorkloadIdentityConfig.ProviderRef.From != nil {
+			hasReferences = true
+			arr := ko.Spec.WorkloadIdentityConfig.ProviderRef.From
+			if arr.Name == nil || *arr.Name == "" {
+				return hasReferences, fmt.Errorf("provided resource reference is nil or empty: WorkloadIdentityConfig.ProviderRef")
+			}
+			namespace, _, err := ackrt.ValidateCrossNamespaceReference(
+				rm.cfg.EnableCrossNamespace,
+				ko.ObjectMeta.GetNamespace(),
+				arr.Namespace,
+				*arr.Name,
+			)
+			if err != nil {
+				return hasReferences, err
+			}
+			obj := &iamapitypes.WorkloadIdentityProvider{}
+			if err := getReferencedResourceState_WorkloadIdentityProvider(ctx, apiReader, obj, *arr.Name, namespace); err != nil {
+				return hasReferences, err
+			}
+			ko.Spec.WorkloadIdentityConfig.ProviderARN = (*string)(obj.Status.ACKResourceMetadata.ARN)
+		}
+	}
+
+	return hasReferences, nil
+}
+
+// getReferencedResourceState_WorkloadIdentityProvider looks up whether a referenced resource
+// exists and is in a ACK.ResourceSynced=True state. If the referenced resource does exist and is
+// in a Synced state, returns nil, otherwise returns `ackerr.ResourceReferenceTerminalFor` or
+// `ResourceReferenceNotSyncedFor` depending on if the resource is in a Terminal state.
+func getReferencedResourceState_WorkloadIdentityProvider(
+	ctx context.Context,
+	apiReader client.Reader,
+	obj *iamapitypes.WorkloadIdentityProvider,
+	name string, // the Kubernetes name of the referenced resource
+	namespace string, // the Kubernetes namespace of the referenced resource
+) error {
+	namespacedName := types.NamespacedName{
+		Namespace: namespace,
+		Name:      name,
+	}
+	err := apiReader.Get(ctx, namespacedName, obj)
+	if err != nil {
+		return err
+	}
+	var refResourceTerminal bool
+	for _, cond := range obj.Status.Conditions {
+		if cond.Type == ackv1alpha1.ConditionTypeTerminal &&
+			cond.Status == corev1.ConditionTrue {
+			return ackerr.ResourceReferenceTerminalFor(
+				"WorkloadIdentityProvider",
+				namespace, name)
+		}
+	}
+	if refResourceTerminal {
+		return ackerr.ResourceReferenceTerminalFor(
+			"WorkloadIdentityProvider",
+			namespace, name)
+	}
+	var refResourceSynced bool
+	for _, cond := range obj.Status.Conditions {
+		if cond.Type == ackv1alpha1.ConditionTypeResourceSynced &&
+			cond.Status == corev1.ConditionTrue {
+			refResourceSynced = true
+		}
+	}
+	if !refResourceSynced {
+		return ackerr.ResourceReferenceNotSyncedFor(
+			"WorkloadIdentityProvider",
+			namespace, name)
+	}
+	if obj.Status.ACKResourceMetadata == nil || obj.Status.ACKResourceMetadata.ARN == nil {
+		return ackerr.ResourceReferenceMissingTargetFieldFor(
+			"WorkloadIdentityProvider",
+			namespace, name,
+			"Status.ACKResourceMetadata.ARN")
+	}
+	return nil
+}
+
+// resolveReferenceForWorkloadIdentityConfig_TemplateARN reads the resource referenced
+// from WorkloadIdentityConfig.TemplateRef field and sets the WorkloadIdentityConfig.TemplateARN
+// from referenced resource. Returns a boolean indicating whether a reference
+// contains references, or an error
+func (rm *resourceManager) resolveReferenceForWorkloadIdentityConfig_TemplateARN(
+	ctx context.Context,
+	apiReader client.Reader,
+	ko *svcapitypes.PodIdentityAssociation,
+) (hasReferences bool, err error) {
+	if ko.Spec.WorkloadIdentityConfig != nil {
+		if ko.Spec.WorkloadIdentityConfig.TemplateRef != nil && ko.Spec.WorkloadIdentityConfig.TemplateRef.From != nil {
+			hasReferences = true
+			arr := ko.Spec.WorkloadIdentityConfig.TemplateRef.From
+			if arr.Name == nil || *arr.Name == "" {
+				return hasReferences, fmt.Errorf("provided resource reference is nil or empty: WorkloadIdentityConfig.TemplateRef")
+			}
+			namespace, _, err := ackrt.ValidateCrossNamespaceReference(
+				rm.cfg.EnableCrossNamespace,
+				ko.ObjectMeta.GetNamespace(),
+				arr.Namespace,
+				*arr.Name,
+			)
+			if err != nil {
+				return hasReferences, err
+			}
+			obj := &iamapitypes.WorkloadIdentityTemplate{}
+			if err := getReferencedResourceState_WorkloadIdentityTemplate(ctx, apiReader, obj, *arr.Name, namespace); err != nil {
+				return hasReferences, err
+			}
+			ko.Spec.WorkloadIdentityConfig.TemplateARN = (*string)(obj.Status.ACKResourceMetadata.ARN)
+		}
+	}
+
+	return hasReferences, nil
+}
+
+// getReferencedResourceState_WorkloadIdentityTemplate looks up whether a referenced resource
+// exists and is in a ACK.ResourceSynced=True state. If the referenced resource does exist and is
+// in a Synced state, returns nil, otherwise returns `ackerr.ResourceReferenceTerminalFor` or
+// `ResourceReferenceNotSyncedFor` depending on if the resource is in a Terminal state.
+func getReferencedResourceState_WorkloadIdentityTemplate(
+	ctx context.Context,
+	apiReader client.Reader,
+	obj *iamapitypes.WorkloadIdentityTemplate,
+	name string, // the Kubernetes name of the referenced resource
+	namespace string, // the Kubernetes namespace of the referenced resource
+) error {
+	namespacedName := types.NamespacedName{
+		Namespace: namespace,
+		Name:      name,
+	}
+	err := apiReader.Get(ctx, namespacedName, obj)
+	if err != nil {
+		return err
+	}
+	var refResourceTerminal bool
+	for _, cond := range obj.Status.Conditions {
+		if cond.Type == ackv1alpha1.ConditionTypeTerminal &&
+			cond.Status == corev1.ConditionTrue {
+			return ackerr.ResourceReferenceTerminalFor(
+				"WorkloadIdentityTemplate",
+				namespace, name)
+		}
+	}
+	if refResourceTerminal {
+		return ackerr.ResourceReferenceTerminalFor(
+			"WorkloadIdentityTemplate",
+			namespace, name)
+	}
+	var refResourceSynced bool
+	for _, cond := range obj.Status.Conditions {
+		if cond.Type == ackv1alpha1.ConditionTypeResourceSynced &&
+			cond.Status == corev1.ConditionTrue {
+			refResourceSynced = true
+		}
+	}
+	if !refResourceSynced {
+		return ackerr.ResourceReferenceNotSyncedFor(
+			"WorkloadIdentityTemplate",
+			namespace, name)
+	}
+	if obj.Status.ACKResourceMetadata == nil || obj.Status.ACKResourceMetadata.ARN == nil {
+		return ackerr.ResourceReferenceMissingTargetFieldFor(
+			"WorkloadIdentityTemplate",
+			namespace, name,
+			"Status.ACKResourceMetadata.ARN")
+	}
+	return nil
 }

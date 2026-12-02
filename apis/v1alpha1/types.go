@@ -649,6 +649,14 @@ type ControlPlaneScalingTierInfo struct {
 	TierName                   *string `json:"tierName,omitempty"`
 }
 
+// Indicates the current configuration of Gateway API custom resource definition
+// (CRD) management on your EKS Auto Mode cluster. For example, if CRD management
+// is enabled or disabled. For more information, see EKS Auto Mode load balancing
+// capability in the Amazon EKS User Guide.
+type CrdManagementConfiguration struct {
+	Managed *bool `json:"managed,omitempty"`
+}
+
 // The access configuration information for the cluster.
 type CreateAccessConfigRequest struct {
 	AuthenticationMode                      *string `json:"authenticationMode,omitempty"`
@@ -1319,6 +1327,9 @@ type PodIdentityAssociation_SDK struct {
 	//    Tags with this prefix do not count against your tags per resource limit.
 	Tags          map[string]*string `json:"tags,omitempty"`
 	TargetRoleARN *string            `json:"targetRoleARN,omitempty"`
+	// The workload identity configuration that's stored on an EKS Pod Identity
+	// association.
+	WorkloadIdentityConfig *WorkloadIdentityConfigResponse `json:"workloadIdentityConfig,omitempty"`
 }
 
 // A port range parameter configuration with default value and constraints.
@@ -1614,6 +1625,25 @@ type WarmPoolConfig struct {
 	MaxGroupPreparedCapacity *int64 `json:"maxGroupPreparedCapacity,omitempty"`
 	MinSize                  *int64 `json:"minSize,omitempty"`
 	ReuseOnScaleIn           *bool  `json:"reuseOnScaleIn,omitempty"`
+}
+
+// The workload identity configuration for an EKS Pod Identity association.
+type WorkloadIdentityConfigRequest struct {
+	Enabled     *bool   `json:"enabled,omitempty"`
+	ProviderARN *string `json:"providerARN,omitempty"`
+	// Reference field for ProviderARN
+	ProviderRef *ackv1alpha1.AWSResourceReferenceWrapper `json:"providerRef,omitempty"`
+	TemplateARN *string                                  `json:"templateARN,omitempty"`
+	// Reference field for TemplateARN
+	TemplateRef *ackv1alpha1.AWSResourceReferenceWrapper `json:"templateRef,omitempty"`
+}
+
+// The workload identity configuration that's stored on an EKS Pod Identity
+// association.
+type WorkloadIdentityConfigResponse struct {
+	Enabled     *bool   `json:"enabled,omitempty"`
+	ProviderARN *string `json:"providerARN,omitempty"`
+	TemplateARN *string `json:"templateARN,omitempty"`
 }
 
 // The configuration for zonal shift for the cluster.
