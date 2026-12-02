@@ -669,7 +669,7 @@ class TestCluster:
         else:
             support_type = 'STANDARD'
 
-        # Update the cluster name
+        # Update the cluster upgrade policy
         updates = {
             "spec": {
                 "upgradePolicy": {
@@ -678,13 +678,23 @@ class TestCluster:
             }
         }
 
+        # Wait for a reconcile after the patch to report the resource synced.
+        # A fixed sleep can expire while another EKS update blocks this one.
+        synced_at = condition.get_synced_last_transition_time(ref)
         k8s.patch_custom_resource(ref, updates)
-        time.sleep(MODIFY_WAIT_AFTER_SECONDS*2)
+        assert k8s.wait_on_condition_after(
+            ref,
+            "ACK.ResourceSynced",
+            "True",
+            synced_at,
+            wait_periods=60,
+            period_length=5,
+        )
 
         # Wait for the updating to become active again
         wait_for_cluster_active(eks_client, cluster_name)
 
-        # At this point, the cluster should be active again at version 1.31
+        # The cluster should now have the requested support type.
         aws_res = eks_client.describe_cluster(name=cluster_name)
         assert aws_res
         assert aws_res["cluster"]["upgradePolicy"]["supportType"] == support_type
