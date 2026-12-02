@@ -6612,10 +6612,20 @@ func (in *WorkloadIdentityConfigRequest) DeepCopyInto(out *WorkloadIdentityConfi
 		*out = new(string)
 		**out = **in
 	}
+	if in.ProviderRef != nil {
+		in, out := &in.ProviderRef, &out.ProviderRef
+		*out = new(corev1alpha1.AWSResourceReferenceWrapper)
+		(*in).DeepCopyInto(*out)
+	}
 	if in.TemplateARN != nil {
 		in, out := &in.TemplateARN, &out.TemplateARN
 		*out = new(string)
 		**out = **in
+	}
+	if in.TemplateRef != nil {
+		in, out := &in.TemplateRef, &out.TemplateRef
+		*out = new(corev1alpha1.AWSResourceReferenceWrapper)
+		(*in).DeepCopyInto(*out)
 	}
 }
 

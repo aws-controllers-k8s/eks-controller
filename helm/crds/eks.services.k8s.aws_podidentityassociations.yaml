@@ -256,8 +256,36 @@ spec:
                     type: boolean
                   providerARN:
                     type: string
+                  providerRef:
+                    description: Reference field for ProviderARN
+                    properties:
+                      from:
+                        description: |-
+                          AWSResourceReference provides all the values necessary to reference another
+                          k8s resource for finding the identifier(Id/ARN/Name)
+                        properties:
+                          name:
+                            type: string
+                          namespace:
+                            type: string
+                        type: object
+                    type: object
                   templateARN:
                     type: string
+                  templateRef:
+                    description: Reference field for TemplateARN
+                    properties:
+                      from:
+                        description: |-
+                          AWSResourceReference provides all the values necessary to reference another
+                          k8s resource for finding the identifier(Id/ARN/Name)
+                        properties:
+                          name:
+                            type: string
+                          namespace:
+                            type: string
+                        type: object
+                    type: object
                 type: object
             required:
             - namespace

@@ -561,6 +561,16 @@ resources:
           service_name: iam
           resource: Role
           path: Status.ACKResourceMetadata.ARN
+      WorkloadIdentityConfig.ProviderARN:
+        references:
+          service_name: iam
+          resource: WorkloadIdentityProvider
+          path: Status.ACKResourceMetadata.ARN
+      WorkloadIdentityConfig.TemplateARN:
+        references:
+          service_name: iam
+          resource: WorkloadIdentityTemplate
+          path: Status.ACKResourceMetadata.ARN
       Policy:
         is_iam_policy: true
       # Compared in customPreCompare: EKS omits ARNs that were cleared with "",

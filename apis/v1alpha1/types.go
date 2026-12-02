@@ -1631,7 +1631,11 @@ type WarmPoolConfig struct {
 type WorkloadIdentityConfigRequest struct {
 	Enabled     *bool   `json:"enabled,omitempty"`
 	ProviderARN *string `json:"providerARN,omitempty"`
-	TemplateARN *string `json:"templateARN,omitempty"`
+	// Reference field for ProviderARN
+	ProviderRef *ackv1alpha1.AWSResourceReferenceWrapper `json:"providerRef,omitempty"`
+	TemplateARN *string                                  `json:"templateARN,omitempty"`
+	// Reference field for TemplateARN
+	TemplateRef *ackv1alpha1.AWSResourceReferenceWrapper `json:"templateRef,omitempty"`
 }
 
 // The workload identity configuration that's stored on an EKS Pod Identity
