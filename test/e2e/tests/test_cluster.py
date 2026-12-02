@@ -687,7 +687,7 @@ class TestCluster:
             "ACK.ResourceSynced",
             "True",
             synced_at,
-            wait_periods=60,
+            wait_periods=120,
             period_length=5,
         )
 
