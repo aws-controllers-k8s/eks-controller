@@ -244,3 +244,31 @@ func TestReturnAddonUpdatingRequeuesAfterSeconds(t *testing.T) {
 		t.Errorf("requeue duration = %v, want %v", got, 15*time.Second)
 	}
 }
+
+func TestAddonUpdatable(t *testing.T) {
+	withStatus := func(status *string) *resource {
+		return &resource{ko: &v1alpha1.Addon{Status: v1alpha1.AddonStatus{Status: status}}}
+	}
+	tests := []struct {
+		name string
+		r    *resource
+		want bool
+	}{
+		{"unset status is not updatable", withStatus(nil), false},
+		{"ACTIVE is updatable", withStatus(ptr(StatusActive)), true},
+		{"DEGRADED is updatable so a config fix can recover it", withStatus(ptr(StatusDegraded)), true},
+		{"CREATING is not updatable", withStatus(ptr(StatusCreating)), false},
+		{"UPDATING is not updatable", withStatus(ptr(StatusUpdating)), false},
+		{"CREATE_FAILED is not updatable", withStatus(ptr(StatusCreateFailed)), false},
+		{"UPDATE_FAILED is not updatable", withStatus(ptr(StatusUpdateFailed)), false},
+		{"DELETING is not updatable", withStatus(ptr(StatusDeleting)), false},
+		{"DELETE_FAILED is not updatable", withStatus(ptr(StatusDeleteFailed)), false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := addonUpdatable(tt.r); got != tt.want {
+				t.Errorf("addonUpdatable() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

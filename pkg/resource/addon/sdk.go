@@ -449,7 +449,7 @@ func (rm *resourceManager) sdkUpdate(
 		ackcondition.SetSynced(latest, corev1.ConditionFalse, &msg, nil)
 		return latest, requeueWaitWhileDeleting
 	}
-	if !addonActive(latest) {
+	if !addonUpdatable(latest) {
 		msg := "Addon is in '" + *latest.ko.Status.Status + "' status"
 		ackcondition.SetSynced(latest, corev1.ConditionFalse, &msg, nil)
 		if addonHasTerminalStatus(latest) {
