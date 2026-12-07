@@ -123,15 +123,16 @@ func addonHasTerminalStatus(r *resource) bool {
 }
 
 // requeueWaitUntilCanModify returns a `ackrequeue.RequeueNeededAfter` struct
-// explaining the addon cannot be modified until it reaches an active status.
+// explaining the addon cannot be modified until it reaches an updatable status
+// (see addonUpdatable: ACTIVE or DEGRADED).
 func requeueWaitUntilCanModify(r *resource) *ackrequeue.RequeueNeededAfter {
 	if r.ko.Status.Status == nil {
 		return nil
 	}
 	status := *r.ko.Status.Status
 	return ackrequeue.NeededAfter(
-		fmt.Errorf("addon in '%s' state, cannot be modified until '%s'",
-			status, StatusActive),
+		fmt.Errorf("addon in '%s' state, cannot be modified until '%s' or '%s'",
+			status, StatusActive, StatusDegraded),
 		ackrequeue.DefaultRequeueAfterDuration/15,
 	)
 }
