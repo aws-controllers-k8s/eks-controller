@@ -363,6 +363,40 @@ def adoption_cluster(eks_client):
 
 
 @service_marker
+@pytest.fixture
+def adopt_or_create_cluster(eks_client):
+    cluster_name = random_suffix_name("adopt-or-create", 32)
+
+    replacements = REPLACEMENT_VALUES.copy()
+    replacements["CLUSTER_NAME"] = cluster_name
+    replacements["K8S_VERSION"] = TESTS_DEFAULT_KUBERNETES_VERSION_1_35
+
+    creator_ref = k8s.CustomResourceReference(
+        CRD_GROUP, CRD_VERSION, CLUSTER_RESOURCE_PLURAL,
+        cluster_name, namespace="default",
+    )
+    adopter_ref = k8s.CustomResourceReference(
+        CRD_GROUP, CRD_VERSION, CLUSTER_RESOURCE_PLURAL,
+        f"{cluster_name}-adopt", namespace="default",
+    )
+
+    k8s.create_custom_resource(creator_ref, load_eks_resource(
+        "cluster_simple", additional_replacements=replacements,
+    ))
+    assert k8s.wait_resource_consumed_by_controller(creator_ref, wait_periods=15) is not None
+
+    yield (cluster_name, creator_ref, adopter_ref, replacements)
+
+    for ref in (adopter_ref, creator_ref):
+        try:
+            k8s.delete_custom_resource(ref, 3, 10)
+        except:
+            pass
+    try:
+        wait_until_deleted(cluster_name)
+    except:
+        pass
+
 @pytest.mark.canary
 class TestCluster:
     def test_create_update_delete_cluster(self, eks_client, simple_cluster):
@@ -1116,4 +1150,30 @@ class TestCluster:
         # A user-supplied value must not be re-reconciled into an update.
         time.sleep(CHECK_STATUS_WAIT_SECONDS)
         get_and_assert_status(ref, 'ACTIVE', True)
+        assert eks_client.list_updates(name=cluster_name)["updateIds"] == []
+
+    def test_cluster_adopt_or_create_omitted_defaults(self, eks_client, adopt_or_create_cluster):
+        cluster_name, creator_ref, adopter_ref, replacements = adopt_or_create_cluster
+
+        wait_for_cluster_active(eks_client, cluster_name)
+        assert k8s.wait_on_condition(creator_ref, "ACK.ResourceSynced", "True", wait_periods=30)
+
+        # Hand the cluster over without deleting it.
+        k8s.patch_custom_resource(creator_ref, {
+            "metadata": {"annotations": {"services.k8s.aws/deletion-policy": "retain"}},
+        })
+        _, deleted = k8s.delete_custom_resource(creator_ref, 3, 10)
+        assert deleted
+        assert eks_client.describe_cluster(name=cluster_name)["cluster"]["status"] == "ACTIVE"
+
+        # Adopted clusters get no observed state patched into the spec, so the omitted
+        # accessConfig, logging and publicAccessCIDRs must not be diffed against EKS defaults.
+        k8s.create_custom_resource(adopter_ref, load_eks_resource(
+            "cluster_adopt_or_create", additional_replacements=replacements,
+        ))
+        assert k8s.wait_resource_consumed_by_controller(adopter_ref, wait_periods=15) is not None
+        assert k8s.wait_on_condition(adopter_ref, "ACK.ResourceSynced", "True", wait_periods=30)
+
+        time.sleep(CHECK_STATUS_WAIT_SECONDS)
+        get_and_assert_status(adopter_ref, 'ACTIVE', True)
         assert eks_client.list_updates(name=cluster_name)["updateIds"] == []
