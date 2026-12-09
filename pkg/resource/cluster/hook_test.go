@@ -375,3 +375,30 @@ func TestCustomUpdateSkipsUndeclaredServerDefaults(t *testing.T) {
 		})
 	}
 }
+
+func TestNewResourceDeltaOmittedAdoptedDefaults(t *testing.T) {
+	latest := &resource{ko: &v1alpha1.Cluster{Spec: v1alpha1.ClusterSpec{
+		Name:         aws.String("test-cluster"),
+		AccessConfig: &v1alpha1.CreateAccessConfigRequest{AuthenticationMode: aws.String("CONFIG_MAP")},
+		Logging: &v1alpha1.Logging{ClusterLogging: []*v1alpha1.LogSetup{
+			{Enabled: aws.Bool(false), Types: []*string{aws.String("api")}},
+		}},
+		ResourcesVPCConfig: &v1alpha1.VPCConfigRequest{
+			EndpointPublicAccess: aws.Bool(true),
+			PublicAccessCIDRs:    []*string{aws.String("0.0.0.0/0")},
+		},
+	}}}
+	desired := &resource{ko: &v1alpha1.Cluster{Spec: v1alpha1.ClusterSpec{
+		Name:               aws.String("test-cluster"),
+		ResourcesVPCConfig: &v1alpha1.VPCConfigRequest{EndpointPublicAccess: aws.Bool(true)},
+	}}}
+
+	delta := newResourceDelta(desired, latest)
+	assert.False(t, delta.DifferentAt("Spec.AccessConfig"), "differences: %v", delta.Differences)
+	assert.False(t, delta.DifferentAt("Spec.Logging"), "differences: %v", delta.Differences)
+	assert.False(t, delta.DifferentAt("Spec.ResourcesVPCConfig.PublicAccessCIDRs"), "differences: %v", delta.Differences)
+
+	desired.ko.Spec.ResourcesVPCConfig.PublicAccessCIDRs = []*string{aws.String("10.0.0.0/8")}
+	delta = newResourceDelta(desired, latest)
+	assert.True(t, delta.DifferentAt("Spec.ResourcesVPCConfig.PublicAccessCIDRs"))
+}
