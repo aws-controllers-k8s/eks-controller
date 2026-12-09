@@ -196,6 +196,19 @@ func customPreCompare(
 	if a.ko.Spec.ControlPlaneScalingConfig == nil && b.ko.Spec.ControlPlaneScalingConfig != nil {
 		a.ko.Spec.ControlPlaneScalingConfig = b.ko.Spec.ControlPlaneScalingConfig.DeepCopy()
 	}
+	// An adopted cluster is not patched with observed state, so fields the user
+	// left out would otherwise diff against EKS's defaults and trigger update
+	// calls EKS rejects as no-ops.
+	if a.ko.Spec.AccessConfig == nil && b.ko.Spec.AccessConfig != nil {
+		a.ko.Spec.AccessConfig = b.ko.Spec.AccessConfig.DeepCopy()
+	}
+	if a.ko.Spec.Logging == nil && b.ko.Spec.Logging != nil {
+		a.ko.Spec.Logging = b.ko.Spec.Logging.DeepCopy()
+	}
+	if av, bv := a.ko.Spec.ResourcesVPCConfig, b.ko.Spec.ResourcesVPCConfig; av != nil && bv != nil &&
+		len(av.PublicAccessCIDRs) == 0 {
+		av.PublicAccessCIDRs = bv.DeepCopy().PublicAccessCIDRs
+	}
 	compareAutoMode(delta, a, b)
 	compareCreateOnlyNetworkConfig(delta, a, b)
 }
