@@ -6,7 +6,7 @@ require (
 	github.com/aws-controllers-k8s/ec2-controller v1.22.0
 	github.com/aws-controllers-k8s/iam-controller v1.13.0
 	github.com/aws-controllers-k8s/kms-controller v1.6.0
-	github.com/aws-controllers-k8s/runtime v0.68.0
+	github.com/aws-controllers-k8s/runtime v0.69.0
 	github.com/aws/aws-sdk-go-v2 v1.49.0
 	github.com/aws/aws-sdk-go-v2/service/eks v1.106.0
 	github.com/aws/smithy-go v1.28.11
