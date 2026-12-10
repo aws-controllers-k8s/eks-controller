@@ -362,7 +362,6 @@ def adoption_cluster(eks_client):
     assert deleted
 
 
-@service_marker
 @pytest.fixture
 def adopt_or_create_cluster(eks_client):
     cluster_name = random_suffix_name("adopt-or-create", 32)
@@ -397,6 +396,8 @@ def adopt_or_create_cluster(eks_client):
     except:
         pass
 
+
+@service_marker
 @pytest.mark.canary
 class TestCluster:
     def test_create_update_delete_cluster(self, eks_client, simple_cluster):
