@@ -14,13 +14,21 @@
 package pod_identity_association
 
 import (
+	"context"
 	"encoding/json"
+	"io"
+	"net/http"
 	"strings"
 	"testing"
 
+	ackv1alpha1 "github.com/aws-controllers-k8s/runtime/apis/core/v1alpha1"
 	ackcompare "github.com/aws-controllers-k8s/runtime/pkg/compare"
+	ackmetrics "github.com/aws-controllers-k8s/runtime/pkg/metrics"
 	"github.com/aws/aws-sdk-go-v2/aws"
+	svcsdk "github.com/aws/aws-sdk-go-v2/service/eks"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	svcapitypes "github.com/aws-controllers-k8s/eks-controller/apis/v1alpha1"
 )
@@ -198,4 +206,50 @@ func pathString(t *testing.T, p ackcompare.Path) string {
 		t.Fatal(err)
 	}
 	return strings.Join(v.Parts, ".")
+}
+
+type stubHTTPClient func(*http.Request) string
+
+func (f stubHTTPClient) Do(req *http.Request) (*http.Response, error) {
+	return &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     http.Header{"Content-Type": []string{"application/json"}},
+		Body:       io.NopCloser(strings.NewReader(f(req))),
+		Request:    req,
+	}, nil
+}
+
+func TestSdkFindAdoptionDoesNotMutateInput(t *testing.T) {
+	const association = `{"associationId":"a-123","clusterName":"c","namespace":"ns","serviceAccount":"sa"}`
+	client := svcsdk.New(svcsdk.Options{
+		Region:      "us-west-2",
+		Credentials: aws.AnonymousCredentials{},
+		HTTPClient: stubHTTPClient(func(req *http.Request) string {
+			if strings.HasSuffix(req.URL.Path, "/pod-identity-associations") {
+				return `{"associations":[` + association + `]}`
+			}
+			return `{"association":` + association + `}`
+		}),
+	})
+	rm := &resourceManager{
+		sdkapi:       client,
+		metrics:      ackmetrics.NewMetrics("eks"),
+		awsAccountID: ackv1alpha1.AWSAccountID("111122223333"),
+	}
+	desired := &resource{ko: &svcapitypes.PodIdentityAssociation{
+		ObjectMeta: metav1.ObjectMeta{
+			Annotations: map[string]string{ackv1alpha1.AnnotationAdoptionPolicy: "adopt-or-create"},
+			Finalizers:  []string{"finalizers.eks.services.k8s.aws/PodIdentityAssociation"},
+		},
+		Spec: svcapitypes.PodIdentityAssociationSpec{
+			ClusterName:    aws.String("c"),
+			Namespace:      aws.String("ns"),
+			ServiceAccount: aws.String("sa"),
+		},
+	}}
+
+	latest, err := rm.sdkFind(context.Background(), desired)
+	require.NoError(t, err)
+	assert.Nil(t, desired.ko.Status.AssociationID)
+	assert.Equal(t, "a-123", aws.ToString(latest.ko.Status.AssociationID))
 }
