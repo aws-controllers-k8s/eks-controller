@@ -6,8 +6,8 @@ github.com/aws-controllers-k8s/iam-controller v1.13.0 h1:SYJvlMSD/xxH0l5+vKvNPXu
 github.com/aws-controllers-k8s/iam-controller v1.13.0/go.mod h1:jiGBduSU+ns7gopDMZK8JT6CkGFn969Rn1G5N7arXCE=
 github.com/aws-controllers-k8s/kms-controller v1.6.0 h1:aL3Z/9pbJIWrszV6O1/u2svXWlF1h9H1hu88Oj73O3U=
 github.com/aws-controllers-k8s/kms-controller v1.6.0/go.mod h1:SWZhUSpN5uJ9KX54fnyoXS+n10hwkoMXYe78ExVaqCI=
-github.com/aws-controllers-k8s/runtime v0.68.0 h1:nW/KO1fY9fQ6feU1xAQw3Hh8W4y3Op0iKEaH2ZjC9sA=
-github.com/aws-controllers-k8s/runtime v0.68.0/go.mod h1:Z4vq5ausUjhf26OZpE18vjv0fAVSw1OfrtY2Es4jK74=
+github.com/aws-controllers-k8s/runtime v0.69.0 h1:262xQ3bCV7Mol9WnURKsr6/Jn2n6P+Y0XkZc5kgvYmY=
+github.com/aws-controllers-k8s/runtime v0.69.0/go.mod h1:Z4vq5ausUjhf26OZpE18vjv0fAVSw1OfrtY2Es4jK74=
 github.com/aws/aws-sdk-go-v2 v1.49.0 h1:nfIScsXPSCz+vXIKz49IjNPHmC4oT72SLPVc8P0OBbU=
 github.com/aws/aws-sdk-go-v2 v1.49.0/go.mod h1:XwfdWCjuiyYPbYF4ObLoa5I25KjV0ry6d105smVjNKY=
 github.com/aws/aws-sdk-go-v2/config v1.33.19 h1:M0aPu5EdAMR6lGYN2GvM76WY0yqTyDi+gxV7s7Cdnr8=
