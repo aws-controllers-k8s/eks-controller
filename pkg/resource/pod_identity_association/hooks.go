@@ -27,7 +27,7 @@ var syncTags = tags.SyncTags
 
 func (rm *resourceManager) getAssociationID(ctx context.Context, r *resource) (id *string, err error) {
 	rlog := ackrtlog.FromContext(ctx)
-	exit := rlog.Trace("rm.getSecretID")
+	exit := rlog.Trace("rm.getAssociationID")
 	defer func() {
 		exit(err)
 	}()
