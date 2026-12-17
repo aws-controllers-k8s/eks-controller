@@ -76,18 +76,19 @@ func addonActive(r *resource) bool {
 }
 
 // addonUpdatable returns true if the supplied addon is in a status in which
-// the EKS UpdateAddon API accepts a change: ACTIVE, or DEGRADED.
+// the EKS UpdateAddon API accepts a change: ACTIVE, DEGRADED, CREATE_FAILED or
+// UPDATE_FAILED.
 //
-// A DEGRADED addon must stay updatable. Its health issues are often caused by
-// its own configuration (for example, a memory limit that is too low for the
-// add-on's pods), and the configuration change that fixes it can only be
-// applied through UpdateAddon. Waiting for ACTIVE would never end.
+// DEGRADED and the failed states must stay updatable. Their cause is often the
+// addon's own configuration (for example, a memory limit that is too low for
+// the add-on's pods), and the change that fixes it can only be applied through
+// UpdateAddon. Waiting for ACTIVE would never end.
 func addonUpdatable(r *resource) bool {
 	if r.ko.Status.Status == nil {
 		return false
 	}
 	cs := *r.ko.Status.Status
-	return cs == StatusActive || cs == StatusDegraded
+	return cs == StatusActive || cs == StatusDegraded || addonHasFailedStatus(r)
 }
 
 // addonCreating returns true if the supplied addon is in a creating state
@@ -124,7 +125,7 @@ func addonHasTerminalStatus(r *resource) bool {
 
 // requeueWaitUntilCanModify returns a `ackrequeue.RequeueNeededAfter` struct
 // explaining the addon cannot be modified until it reaches an updatable status
-// (see addonUpdatable: ACTIVE or DEGRADED).
+// (see addonUpdatable).
 func requeueWaitUntilCanModify(r *resource) *ackrequeue.RequeueNeededAfter {
 	if r.ko.Status.Status == nil {
 		return nil
@@ -133,7 +134,7 @@ func requeueWaitUntilCanModify(r *resource) *ackrequeue.RequeueNeededAfter {
 	return ackrequeue.NeededAfter(
 		fmt.Errorf("addon in '%s' state, cannot be modified until '%s' or '%s'",
 			status, StatusActive, StatusDegraded),
-		ackrequeue.DefaultRequeueAfterDuration/15,
+		ackrequeue.DefaultRequeueAfterDuration,
 	)
 }
 

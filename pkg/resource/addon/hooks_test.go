@@ -245,6 +245,13 @@ func TestReturnAddonUpdatingRequeuesAfterSeconds(t *testing.T) {
 	}
 }
 
+func TestRequeueWaitUntilCanModifyRequeuesAfterDefault(t *testing.T) {
+	r := &resource{ko: &v1alpha1.Addon{Status: v1alpha1.AddonStatus{Status: ptr(StatusCreating)}}}
+	if got := requeueWaitUntilCanModify(r).Duration(); got != ackrequeue.DefaultRequeueAfterDuration {
+		t.Errorf("requeue duration = %v, want %v", got, ackrequeue.DefaultRequeueAfterDuration)
+	}
+}
+
 func TestAddonUpdatable(t *testing.T) {
 	withStatus := func(status *string) *resource {
 		return &resource{ko: &v1alpha1.Addon{Status: v1alpha1.AddonStatus{Status: status}}}
@@ -259,8 +266,8 @@ func TestAddonUpdatable(t *testing.T) {
 		{"DEGRADED is updatable so a config fix can recover it", withStatus(ptr(StatusDegraded)), true},
 		{"CREATING is not updatable", withStatus(ptr(StatusCreating)), false},
 		{"UPDATING is not updatable", withStatus(ptr(StatusUpdating)), false},
-		{"CREATE_FAILED is not updatable", withStatus(ptr(StatusCreateFailed)), false},
-		{"UPDATE_FAILED is not updatable", withStatus(ptr(StatusUpdateFailed)), false},
+		{"CREATE_FAILED is updatable so a config fix can recover it", withStatus(ptr(StatusCreateFailed)), true},
+		{"UPDATE_FAILED is updatable so a config fix can recover it", withStatus(ptr(StatusUpdateFailed)), true},
 		{"DELETING is not updatable", withStatus(ptr(StatusDeleting)), false},
 		{"DELETE_FAILED is not updatable", withStatus(ptr(StatusDeleteFailed)), false},
 	}
