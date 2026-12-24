@@ -1,0 +1,8 @@
+apiVersion: eks.services.k8s.aws/v1alpha1
+kind: AccessEntry
+metadata:
+  name: $CR_NAME
+spec:
+  clusterName: $CLUSTER_NAME
+  principalARN: $PRINCIPAL_ARN
+  type: EC2_LINUX

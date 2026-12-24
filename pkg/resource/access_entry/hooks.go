@@ -300,7 +300,21 @@ func computeAccessPoliciesDelta(desired, latest []*v1alpha1.AssociateAccessPolic
 	return toAdd, toDelete
 }
 
+// accessEntryTypeStandard is the only access entry type that EKS allows
+// UpdateAccessEntry on.
+const accessEntryTypeStandard = "STANDARD"
+
 func customPreCompare(delta *ackcompare.Delta, a, b *resource) {
+	// EKS sets the username and groups of non-STANDARD entries and rejects
+	// updates to them, so values the user left out must not count as drift.
+	if b.ko.Spec.Type != nil && *b.ko.Spec.Type != accessEntryTypeStandard {
+		if a.ko.Spec.Username == nil {
+			a.ko.Spec.Username = b.ko.Spec.Username
+		}
+		if len(a.ko.Spec.KubernetesGroups) == 0 {
+			a.ko.Spec.KubernetesGroups = b.ko.Spec.KubernetesGroups
+		}
+	}
 	if len(a.ko.Spec.AccessPolicies) != len(b.ko.Spec.AccessPolicies) {
 		delta.Add("Spec.AccessPolicies", a.ko.Spec.AccessPolicies, b.ko.Spec.AccessPolicies)
 	} else if toAdd, toRemove := computeAccessPoliciesDelta(a.ko.Spec.AccessPolicies, b.ko.Spec.AccessPolicies); len(toAdd) > 0 || len(toRemove) > 0 {
