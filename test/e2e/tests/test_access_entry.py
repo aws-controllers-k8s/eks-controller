@@ -259,7 +259,6 @@ class TestAccessEntry:
 
         assert k8s.wait_on_condition(ref, "ACK.ResourceSynced", "True", wait_periods=10)
 
-        # Drop the server-set fields, as a GitOps tool applying the original manifest can.
         k8s.patch_custom_resource(ref, {
             "spec": {"username": None, "kubernetesGroups": None},
         })
