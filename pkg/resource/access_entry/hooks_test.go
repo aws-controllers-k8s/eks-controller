@@ -265,3 +265,49 @@ func Test_computeAccessPoliciesDelta(t *testing.T) {
 		})
 	}
 }
+
+func Test_newResourceDelta_serverSetFields(t *testing.T) {
+	nodeUsername := aws.String("system:node:{{EC2PrivateDNSName}}")
+	nodeGroups := aws.StringSlice([]string{"system:nodes"})
+
+	tests := []struct {
+		name         string
+		entryType    string
+		username     *string
+		groups       []*string
+		wantUsername bool
+		wantGroups   bool
+	}{
+		{name: "non-STANDARD, both omitted", entryType: "EC2_LINUX"},
+		{name: "non-STANDARD, empty groups", entryType: "EC2_LINUX", groups: []*string{}},
+		{name: "non-STANDARD, both match", entryType: "EC2_LINUX", username: nodeUsername, groups: nodeGroups},
+		{name: "non-STANDARD, different username", entryType: "EC2_LINUX", username: aws.String("custom"), wantUsername: true},
+		{name: "non-STANDARD, different groups", entryType: "EC2_LINUX", groups: aws.StringSlice([]string{"custom"}), wantGroups: true},
+		{name: "STANDARD, both omitted", entryType: "STANDARD", wantUsername: true, wantGroups: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			desired := &resource{ko: &v1alpha1.AccessEntry{Spec: v1alpha1.AccessEntrySpec{
+				Type:             aws.String(tt.entryType),
+				Username:         tt.username,
+				KubernetesGroups: tt.groups,
+			}}}
+			latest := &resource{ko: &v1alpha1.AccessEntry{Spec: v1alpha1.AccessEntrySpec{
+				Type:             aws.String(tt.entryType),
+				Username:         nodeUsername,
+				KubernetesGroups: nodeGroups,
+			}}}
+
+			delta := newResourceDelta(desired, latest)
+			if got := delta.DifferentAt("Spec.Username"); got != tt.wantUsername {
+				t.Errorf("Spec.Username differs = %v, want %v", got, tt.wantUsername)
+			}
+			if got := delta.DifferentAt("Spec.KubernetesGroups"); got != tt.wantGroups {
+				t.Errorf("Spec.KubernetesGroups differs = %v, want %v", got, tt.wantGroups)
+			}
+			if got, want := delta.DifferentAt("Spec"), tt.wantUsername || tt.wantGroups; got != want {
+				t.Errorf("Spec differs = %v, want %v", got, want)
+			}
+		})
+	}
+}

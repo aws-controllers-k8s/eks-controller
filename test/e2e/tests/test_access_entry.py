@@ -72,6 +72,40 @@ def access_entry(eks_client, simple_cluster) -> Tuple[k8s.CustomResourceReferenc
     _, deleted = k8s.delete_custom_resource(ref, 3, 10)
     assert deleted
 
+@pytest.fixture
+def ec2_linux_access_entry(eks_client, simple_cluster) -> Tuple[k8s.CustomResourceReference, Dict]:
+    cr_name = random_suffix_name("access-entry-ec2", 24)
+
+    (_, cluster_cr) = simple_cluster
+    cluster_name = cluster_cr["spec"]["name"]
+
+    wait_for_cluster_active(eks_client, cluster_name)
+
+    replacements = REPLACEMENT_VALUES.copy()
+    replacements["CR_NAME"] = cr_name
+    replacements["CLUSTER_NAME"] = cluster_name
+    replacements["PRINCIPAL_ARN"] = get_bootstrap_resources().NodegroupRole.arn
+
+    resource_data = load_eks_resource(
+        "access_entry_ec2_linux",
+        additional_replacements=replacements,
+    )
+
+    ref = k8s.CustomResourceReference(
+        CRD_GROUP, CRD_VERSION, RESOURCE_PLURAL,
+        cr_name, namespace="default",
+    )
+    k8s.create_custom_resource(ref, resource_data)
+    cr = k8s.wait_resource_consumed_by_controller(ref)
+
+    assert cr is not None
+    assert k8s.get_resource_exists(ref)
+
+    yield (ref, cr)
+
+    _, deleted = k8s.delete_custom_resource(ref, 3, 10)
+    assert deleted
+
 
 @service_marker
 class TestAccessEntry:
@@ -219,3 +253,22 @@ class TestAccessEntry:
 
         except eks_client.exceptions.ResourceNotFoundException:
             pytest.fail(f"Could not find AccessEntry '{ref.name}' in EKS")
+
+    def test_ec2_linux_access_entry_syncs(self, ec2_linux_access_entry, eks_client):
+        (ref, cr) = ec2_linux_access_entry
+
+        assert k8s.wait_on_condition(ref, "ACK.ResourceSynced", "True", wait_periods=10)
+
+        k8s.patch_custom_resource(ref, {
+            "spec": {"username": None, "kubernetesGroups": None},
+        })
+        time.sleep(CREATE_WAIT_AFTER_SECONDS)
+
+        assert k8s.wait_on_condition(ref, "ACK.ResourceSynced", "True", wait_periods=10)
+
+        ae = eks_client.describe_access_entry(
+            clusterName=cr["spec"]["clusterName"],
+            principalArn=cr["spec"]["principalARN"],
+        )["accessEntry"]
+        assert ae["type"] == "EC2_LINUX"
+        assert ae["kubernetesGroups"] == ["system:nodes"]

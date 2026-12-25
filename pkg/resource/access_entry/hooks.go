@@ -300,7 +300,17 @@ func computeAccessPoliciesDelta(desired, latest []*v1alpha1.AssociateAccessPolic
 	return toAdd, toDelete
 }
 
+const accessEntryTypeStandard = "STANDARD"
+
 func customPreCompare(delta *ackcompare.Delta, a, b *resource) {
+	if b.ko.Spec.Type != nil && *b.ko.Spec.Type != accessEntryTypeStandard {
+		if a.ko.Spec.Username == nil && b.ko.Spec.Username != nil {
+			a.ko.Spec.Username = aws.String(*b.ko.Spec.Username)
+		}
+		if len(a.ko.Spec.KubernetesGroups) == 0 && b.ko.Spec.KubernetesGroups != nil {
+			a.ko.Spec.KubernetesGroups = aws.StringSlice(aws.ToStringSlice(b.ko.Spec.KubernetesGroups))
+		}
+	}
 	if len(a.ko.Spec.AccessPolicies) != len(b.ko.Spec.AccessPolicies) {
 		delta.Add("Spec.AccessPolicies", a.ko.Spec.AccessPolicies, b.ko.Spec.AccessPolicies)
 	} else if toAdd, toRemove := computeAccessPoliciesDelta(a.ko.Spec.AccessPolicies, b.ko.Spec.AccessPolicies); len(toAdd) > 0 || len(toRemove) > 0 {
